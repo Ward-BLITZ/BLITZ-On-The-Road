@@ -400,18 +400,29 @@ let klanten=[]; // lichte objecten voor de kaart
 let prospects=[]; // volledige objecten (bewerkbaar)
 let prospNextId=1;
 
+// Haalt ALLE rijen van een tabel op via .range()-paginatie, ongeacht Supabase/
+// PostgREST's max-rows cap. Zonder dit werden klanten/prospects (5800+ rijen)
+// stilzwijgend afgekapt bij het laden.
+async function sbAlleRijen(tabelNaam,selectStr,pageSize=1000){
+  let alles=[]; let van=0;
+  while(true){
+    const {data,error}=await supabaseClient.from(tabelNaam).select(selectStr).range(van,van+pageSize-1);
+    if(error)throw error;
+    const pagina=data||[];
+    alles=alles.concat(pagina);
+    if(pagina.length<pageSize)break;
+    van+=pageSize;
+  }
+  return alles;
+}
 async function laadData(){
   try{
-    const {data:kRows,error:kErr}=await supabaseClient
-      .from('klanten')
-      .select('id,naam:data->>naam,adres:data->>adres,postcode:data->>postcode,categorie:data->>typeVerkooprelatie,lat:data->>lat,lng:data->>lng,telefoon:data->>telefoon,email:data->>email,btw:data->>btw,isLeverancier:data->>isLeverancier');
-    if(kErr)throw kErr;
+    const kRows=await sbAlleRijen('klanten','id,naam:data->>naam,adres:data->>adres,postcode:data->>postcode,categorie:data->>typeVerkooprelatie,lat:data->>lat,lng:data->>lng,telefoon:data->>telefoon,email:data->>email,btw:data->>btw,isLeverancier:data->>isLeverancier');
     // Leveranciers (crediteuren) zijn geen klanten — nooit op de kaart tonen.
     klanten=(kRows||[]).filter(r=>String(r.isLeverancier)!=='true').map(r=>({...r,lat:r.lat?Number(r.lat):null,lng:r.lng?Number(r.lng):null}));
   }catch(e){console.error('laadData klanten:',e.message);showToast('Kon klanten niet laden: '+e.message);}
   try{
-    const {data:pRows,error:pErr}=await supabaseClient.from('prospects').select('id,data');
-    if(pErr)throw pErr;
+    const pRows=await sbAlleRijen('prospects','id,data');
     prospects=(pRows||[]).map(r=>({...r.data,id:r.id}));
     prospNextId=prospects.reduce((m,p)=>Math.max(m,Number(p.id)||0),0)+1;
   }catch(e){console.error('laadData prospects:',e.message);showToast('Kon prospects niet laden: '+e.message);}
