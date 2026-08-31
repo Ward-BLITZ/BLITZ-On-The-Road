@@ -124,7 +124,7 @@
   <!-- ══ KAART ══ -->
   <div class="view active" id="view-kaart" style="position:relative">
     <div class="toolbar">
-      <input type="text" id="kaart-zoek-postcode" placeholder="Postcode of gemeente…" inputmode="numeric" onkeydown="if(event.key==='Enter')kaartZoekPostcode()">
+      <input type="text" id="kaart-zoek-postcode" placeholder="Naam, postcode of gemeente…" onkeydown="if(event.key==='Enter')kaartZoekPostcode()">
       <button class="btn" onclick="kaartZoekPostcode()">🔍</button>
       <button class="btn" onclick="kaartZoekGPS()" title="Zoek rond mijn locatie">📍</button>
     </div>
@@ -623,7 +623,7 @@ function kaartRenderZoekResultaten(resultaten){
   el.innerHTML=gefilterd.map(r=>{
     const afst=r.afstandKm!=null?r.afstandKm+' km':(r.hemelsbrede_afstand_km!=null?'±'+r.hemelsbrede_afstand_km+' km':'');
     const duur=r.duurMinuten!=null?' · '+r.duurMinuten+' min':'';
-    const extra=' · <strong style="color:var(--brand)">'+afst+duur+'</strong>'+(r.hemelsbreedeSchatting?' <span style="color:var(--warn)">(schatting)</span>':'');
+    const extra=(afst||duur)?(' · <strong style="color:var(--brand)">'+afst+duur+'</strong>'+(r.hemelsbreedeSchatting?' <span style="color:var(--warn)">(schatting)</span>':'')):'';
     return kaartKaartHtml(r.entity_type,r.entity_id,r.naam,r.categorie||'Onbekend',r.adres,extra);
   }).join('');
   if(kaartMapObj&&resultaten.length){
@@ -653,10 +653,32 @@ async function kaartVoerZoekUit(oorsprong){
     showToast((json.resultaten||[]).length+' resultaten gevonden'+(json.viaGoogle?'':' (schatting)'));
   }catch(e){ showToast('Zoeken mislukt: '+e.message); }
 }
+function kaartZoekOpNaam(query){
+  const q=query.toLowerCase();
+  const resultaten=[];
+  klanten.forEach(k=>{
+    if(k.lat==null||k.lat==='')return;
+    if(!String(k.naam||'').toLowerCase().includes(q))return;
+    resultaten.push({entity_type:'klant',entity_id:k.id,naam:k.naam,categorie:k.categorie||'Onbekend',adres:k.adres,lat:k.lat,lng:k.lng});
+  });
+  prospects.forEach(p=>{
+    if(p.lat==null||p.lat==='')return;
+    if(!String(p.naam||'').toLowerCase().includes(q))return;
+    resultaten.push({entity_type:'prospect',entity_id:p.id,naam:p.naam,categorie:'Prospect',adres:p.adres||p.postcode,lat:p.lat,lng:p.lng});
+  });
+  resultaten.sort((a,b)=>String(a.naam||'').localeCompare(String(b.naam||'')));
+  return resultaten;
+}
 function kaartZoekPostcode(){
-  const pc=document.getElementById('kaart-zoek-postcode').value.trim();
-  if(!pc){showToast('Vul een postcode of gemeente in.');return;}
-  kaartVoerZoekUit({postcode:pc});
+  const query=document.getElementById('kaart-zoek-postcode').value.trim();
+  if(!query){showToast('Vul een naam, postcode of gemeente in.');return;}
+  const naamResultaten=kaartZoekOpNaam(query);
+  if(naamResultaten.length){
+    kaartRenderZoekResultaten(naamResultaten);
+    showToast(naamResultaten.length+' resultaat/resultaten op naam gevonden');
+    return;
+  }
+  kaartVoerZoekUit({postcode:query});
 }
 function kaartZoekGPS(){
   if(!navigator.geolocation){showToast('GPS niet beschikbaar op dit toestel.');return;}
