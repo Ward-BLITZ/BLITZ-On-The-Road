@@ -1,10 +1,10 @@
 // Blitz Power Veldapp — service worker.
 // Doel: enkel de app-shell (dit HTML-bestand) offline-vriendelijk cachen zodat
 // Chrome/Android de PWA als "echte app" installeerbaar acht. Verhoog
-// CACHE_VERSION bij elke inhoudelijke wijziging aan veldapp.html/manifest/icon,
+// CACHE_VERSION bij elke inhoudelijke wijziging aan index.html/manifest/icon,
 // anders blijft een telefoon die de app al installeerde een oude versie tonen.
 const CACHE_VERSION = 'blitz-veldapp-v2';
-const APP_SHELL = ['./veldapp.html', './manifest-veldapp.json', './icon-veldapp.svg'];
+const APP_SHELL = ['./index.html', './manifest-veldapp.json', './icon-veldapp.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
