@@ -2,7 +2,7 @@
   "name": "Blitz Power Veldapp",
   "short_name": "Veldapp",
   "description": "Kaart en prospects voor op de baan — Blitz Power",
-  "start_url": "./veldapp.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
