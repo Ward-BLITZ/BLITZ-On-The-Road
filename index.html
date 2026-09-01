@@ -169,7 +169,13 @@
 <!-- BEZOEK LOG -->
 <div class="modal-overlay" id="bezoek-overlay">
   <div class="modal-box">
-    <div class="modal-header"><span class="modal-title">Bezoek — <span id="bezoek-naam"></span></span><button class="modal-close" onclick="modalSluiten('bezoek-overlay')">✕</button></div>
+    <div class="modal-header"><span class="modal-title"><span id="bezoek-type-titel">Bezoek</span> — <span id="bezoek-naam"></span></span><button class="modal-close" onclick="modalSluiten('bezoek-overlay')">✕</button></div>
+    <div class="field"><label>Type</label>
+      <select id="bezoek-type" onchange="document.getElementById('bezoek-type-titel').textContent=this.value==='telefoongesprek'?'Telefoongesprek':'Bezoek'">
+        <option value="bezoek">📍 Bezoek</option>
+        <option value="telefoongesprek">📞 Telefoongesprek</option>
+      </select>
+    </div>
     <div class="row2">
       <div class="field"><label>Datum</label><input type="date" id="bezoek-datum" onchange="bezoekTijdstipGewijzigd()"></div>
       <div class="field"><label>Startuur</label><input type="time" id="bezoek-uur" onchange="bezoekStartuurGewijzigd()"></div>
@@ -238,6 +244,7 @@
     </div>
     <div id="prosp-activiteitenlog"><div class="empty">Nog geen bezoeken geregistreerd.</div></div>
     <button class="btn small" onclick="prospPlanKennismaking()" style="margin-top:4px">📝 Bezoek noteren</button>
+    <button class="btn small" onclick="prospPlanTelefoongesprek()" style="margin-top:4px">📞 Bel noteren</button>
 
     <div style="display:flex;gap:8px;margin-top:18px">
       <button class="btn primary" style="flex:1" onclick="prospSave()">Opslaan</button>
@@ -295,7 +302,14 @@ function wmsEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</
 function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(window._toastT);window._toastT=setTimeout(()=>el.classList.remove('show'),3200);}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function nowUur(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
-function modalOpenen(id){document.getElementById(id).classList.add('open');}
+let modalZTeller=1000;
+function modalOpenen(id){
+  const el=document.getElementById(id);
+  if(!el)return;
+  modalZTeller+=1;
+  el.style.zIndex=modalZTeller;
+  el.classList.add('open');
+}
 function modalSluiten(id){document.getElementById(id).classList.remove('open');}
 
 // ── THEMA (licht = standaard) ──────────────────────────
@@ -697,11 +711,20 @@ function kaartOpenKlant(id){
   if(!k){showToast('Klant niet gevonden.');return;}
   window._klantCtx={entityType:'klant',entityId:k.id,naam:k.naam};
   document.getElementById('klant-naam-titel').textContent=k.naam;
+  const kaartContact=Array.isArray(k.contacten)?(k.contacten.find(c=>c.kaartContact)||k.contacten[0]):null;
+  const contactNaam=kaartContact?((kaartContact.voornaam||'')+' '+(kaartContact.naam||'')).trim():'';
+  const contactHtml=kaartContact?(
+    '<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)"><strong>Contactpersoon'+(kaartContact.rol?' ('+wmsEsc(kaartContact.rol)+')':'')+':</strong> '+wmsEsc(contactNaam||'—')+
+    (kaartContact.tel?'<div><a class="link" href="tel:'+wmsEsc(kaartContact.tel)+'">📞 '+wmsEsc(kaartContact.tel)+'</a></div>':'')+
+    (kaartContact.email?'<div><a class="link" href="mailto:'+wmsEsc(kaartContact.email)+'">✉️ '+wmsEsc(kaartContact.email)+'</a></div>':'')+
+    '</div>'
+  ):'';
   document.getElementById('klant-info').innerHTML=`
     <div><strong>Categorie:</strong> ${wmsEsc(k.categorie||'Onbekend')}</div>
     ${k.adres?'<div><strong>Adres:</strong> '+wmsEsc(k.adres)+'</div>':''}
-    ${k.telefoon?'<div><strong>Tel:</strong> <a class="link" href="tel:'+wmsEsc(k.telefoon)+'">'+wmsEsc(k.telefoon)+'</a></div>':''}
-    ${k.email?'<div><strong>E-mail:</strong> <a class="link" href="mailto:'+wmsEsc(k.email)+'">'+wmsEsc(k.email)+'</a></div>':''}
+    ${k.tel?'<div><strong>Tel (algemeen):</strong> <a class="link" href="tel:'+wmsEsc(k.tel)+'">'+wmsEsc(k.tel)+'</a></div>':''}
+    ${k.email?'<div><strong>E-mail (algemeen):</strong> <a class="link" href="mailto:'+wmsEsc(k.email)+'">'+wmsEsc(k.email)+'</a></div>':''}
+    ${contactHtml}
   `;
   modalOpenen('klant-overlay');
 }
@@ -720,9 +743,11 @@ function bezoekStartuurGewijzigd(){
   }
   bezoekTijdstipGewijzigd();
 }
-function bezoekOpenLogModal(entityType,entityId,naam){
+function bezoekOpenLogModal(entityType,entityId,naam,type){
   window._bezoekCtx={entityType,entityId:String(entityId),naam};
   bezoekEinduurAangepast=false;
+  document.getElementById('bezoek-type').value=type||'bezoek';
+  document.getElementById('bezoek-type-titel').textContent=(type==='telefoongesprek')?'Telefoongesprek':'Bezoek';
   document.getElementById('bezoek-naam').textContent=naam;
   document.getElementById('bezoek-datum').value=today();
   const startNu=nowUur();
@@ -765,6 +790,7 @@ async function bezoekOpslaan(){
   const toekomst=bezoekLogIsToekomst();
   const rij={
     entity_type:ctx.entityType, entity_id:String(ctx.entityId), entity_naam:ctx.naam,
+    type:document.getElementById('bezoek-type').value||'bezoek',
     aangemaakt_door:currentUser?.email||''
   };
   if(toekomst){
@@ -1033,7 +1059,11 @@ function prospRenderStatusBadge(p){
 }
 function prospPlanKennismaking(){
   const p=prospects.find(x=>x.id===prospEditId); if(!p){showToast('Sla de prospect eerst op.');return;}
-  bezoekOpenLogModal('prospect',p.id,p.naam);
+  bezoekOpenLogModal('prospect',p.id,p.naam,'bezoek');
+}
+function prospPlanTelefoongesprek(){
+  const p=prospects.find(x=>x.id===prospEditId); if(!p){showToast('Sla de prospect eerst op.');return;}
+  bezoekOpenLogModal('prospect',p.id,p.naam,'telefoongesprek');
 }
 if('serviceWorker' in navigator){
   window.addEventListener('load',()=>{
@@ -1050,8 +1080,10 @@ async function bezoekRenderActiviteitenlog(p){
     if(!data||!data.length){el.innerHTML='<div class="empty">Nog geen bezoeken geregistreerd.</div>';return;}
     const statusLbl={gepland:'📅 Gepland',doorgegaan:'✅ Doorgegaan',niet_doorgegaan:'❌ Niet doorgegaan'};
     const evalLbl={offerte:'→ Offerte',installateur:'→ Installatiepartner',niets:'→ Geen vervolg'};
-    el.innerHTML=data.map(b=>`<div class="log-item">
-      <span class="lbl">${statusLbl[b.status]||b.status}</span> — ${wmsEsc(b.gepland_op||b.uitgevoerd_op||'')}
+    const laatsteGesprek=data.find(b=>b.type==='telefoongesprek'&&b.status!=='gepland');
+    const laatsteGesprekHtml='<div class="log-item"><span class="lbl">📞</span> '+(laatsteGesprek?('Laatst gebeld op '+wmsEsc(laatsteGesprek.uitgevoerd_op||laatsteGesprek.gepland_op||'')):'Nog niet gebeld')+'</div>';
+    el.innerHTML=laatsteGesprekHtml+data.map(b=>`<div class="log-item">
+      <span class="lbl">${b.type==='telefoongesprek'?'📞':'📍'} ${statusLbl[b.status]||b.status}</span> — ${wmsEsc(b.gepland_op||b.uitgevoerd_op||'')}
       ${b.evaluatie?' <em>'+(evalLbl[b.evaluatie]||b.evaluatie)+'</em>':''}
       ${b.notities?'<br>'+wmsEsc(b.notities):''}
       ${b.volgend_bezoek_op?'<br>Volgend bezoek: '+wmsEsc(b.volgend_bezoek_op):''}
